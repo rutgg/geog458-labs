@@ -1,0 +1,12 @@
+# Keep large raw geographic datasets out of GitHub
+data/*
+
+# Include only the data required by the live dashboard
+!data/stations.csv
+!data/station_coverage.csv
+!data/all_half_mile_buffers.geojson
+!data/all_one_mile_buffers.geojson
+
+# Python temporary files
+__pycache__/
+.DS_Store

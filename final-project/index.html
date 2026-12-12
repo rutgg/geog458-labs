@@ -1,0 +1,1415 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How Close Is Home to Light Rail? | GEOG 458</title>
+
+  <link href="https://api.mapbox.com/mapbox-gl-js/v3.9.4/mapbox-gl.css" rel="stylesheet">
+  <script src="https://api.mapbox.com/mapbox-gl-js/v3.9.4/mapbox-gl.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+
+  <style>
+    :root {
+      --navy: #153d49;
+      --teal: #008f94;
+      --coral: #f28c66;
+      --cream: #f7f7f3;
+      --ink: #24393e;
+      --muted: #546a70;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      color: var(--ink);
+      background: var(--cream);
+    }
+
+    header {
+      background: var(--navy);
+      color: white;
+      padding: 28px clamp(20px, 3vw, 54px);
+      border-bottom: 7px solid var(--coral);
+    }
+
+    .eyebrow {
+      color: #a9dbdc;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      font-size: 12px;
+      font-weight: bold;
+    }
+
+    header h1 {
+      font-size: clamp(27px, 3vw, 40px);
+      margin: 9px 0;
+      line-height: 1.15;
+    }
+
+    header p {
+      margin: 0;
+      max-width: 950px;
+      line-height: 1.55;
+      color: #e4f2f2;
+      font-size: 15px;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(365px, 1fr);
+      gap: 18px;
+      padding: 18px;
+      align-items: start;
+    }
+
+    .map-wrap {
+      position: sticky;
+      top: 16px;
+      height: calc(100vh - 32px);
+      min-height: 550px;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 4px 18px #153d4918;
+      background: #d9e7e7;
+    }
+
+    #map {
+      position: absolute;
+      inset: 0;
+    }
+
+    .map-legend {
+      position: absolute;
+      left: 20px;
+      bottom: 20px;
+      z-index: 2;
+      background: #ffffffef;
+      padding: 15px 17px;
+      border-radius: 12px;
+      box-shadow: 0 3px 12px #0002;
+      font-size: 12px;
+      max-width: 230px;
+    }
+
+    .map-legend strong {
+      display: block;
+      margin-bottom: 10px;
+      font-size: 14px;
+    }
+
+    .legend-line {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin: 7px 0;
+    }
+
+    .swatch {
+      width: 24px;
+      height: 14px;
+      border-radius: 3px;
+      flex: none;
+    }
+
+    .swatch.half {
+      background: #008f9447;
+      border: 2px solid #008f94;
+    }
+
+    .swatch.one {
+      background: #f28c6630;
+      border: 2px dashed #e36e43;
+    }
+
+    .swatch.station {
+      width: 13px;
+      height: 13px;
+      border: 2px solid white;
+      border-radius: 50%;
+      background: #153d49;
+      box-shadow: 0 0 0 1px #153d49;
+      margin-left: 5px;
+      margin-right: 6px;
+    }
+
+    .side {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .card {
+      padding: 22px;
+      background: white;
+      border-radius: 15px;
+      box-shadow: 0 3px 16px #153d490c;
+    }
+
+    .card h2 {
+      font-size: 21px;
+      margin: 0 0 13px;
+    }
+
+    .card p {
+      line-height: 1.55;
+      font-size: 14px;
+      color: var(--muted);
+      margin: 9px 0;
+    }
+
+    .toolbar {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    .field-label {
+      display: block;
+      font-weight: bold;
+      font-size: 13px;
+      margin: 0 0 7px;
+    }
+
+    select {
+      width: 100%;
+      padding: 11px 13px;
+      border: 1px solid #a9c3c5;
+      border-radius: 9px;
+      background: #fff;
+      color: var(--ink);
+      font-size: 14px;
+    }
+
+    .checkrow {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 15px;
+      font-size: 13px;
+    }
+
+    .checkrow label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    input[type="checkbox"] {
+      accent-color: var(--teal);
+      width: 16px;
+      height: 16px;
+    }
+
+    button {
+      cursor: pointer;
+      background: var(--navy);
+      color: white;
+      border: 0;
+      padding: 10px 14px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: bold;
+    }
+
+    button:hover {
+      background: #286879;
+    }
+
+    .selected-name {
+      font-size: 21px;
+      font-weight: bold;
+    }
+
+    .big-number {
+      font-size: clamp(30px, 3vw, 42px);
+      font-weight: bold;
+      color: var(--teal);
+      margin: 6px 0;
+    }
+
+    .small-note {
+      color: var(--muted);
+      font-size: 12px !important;
+    }
+
+    .buffer-cards {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .buffer {
+      padding: 16px;
+      border-radius: 12px;
+    }
+
+    .buffer.half {
+      background: #dff2f0;
+      color: #086d72;
+      border-top: 5px solid var(--teal);
+    }
+
+    .buffer.one {
+      background: #fff0e6;
+      color: #9d4d2f;
+      border-top: 5px solid var(--coral);
+    }
+
+    .buffer .tag {
+      font-size: 11px;
+      font-weight: bold;
+      letter-spacing: 1px;
+    }
+
+    .buffer h3 {
+      margin: 8px 0;
+      font-size: 27px;
+    }
+
+    .buffer p {
+      color: inherit;
+      font-size: 13px;
+    }
+
+    .meaning {
+      border-left: 4px solid var(--coral);
+      padding: 5px 0 5px 13px;
+    }
+
+    .charts-section {
+      padding: 0 18px 22px;
+    }
+
+    .section-heading {
+      padding: 18px 6px 12px;
+    }
+
+    .section-heading h2 {
+      font-size: 27px;
+      margin: 0 0 7px;
+    }
+
+    .section-heading p {
+      color: var(--muted);
+      line-height: 1.55;
+      margin: 0;
+    }
+
+    .charts {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .chart-card {
+      background: #fff;
+      border-radius: 15px;
+      padding: 20px;
+      box-shadow: 0 3px 16px #153d490c;
+    }
+
+    .chart-card h3 {
+      margin: 0 0 8px;
+      font-size: 19px;
+    }
+
+    .chart-card p {
+      margin: 0 0 15px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .chart-holder {
+      height: 550px;
+      position: relative;
+    }
+
+    .footnote {
+      margin-top: 18px;
+      padding: 17px 20px;
+      background: #e4eeee;
+      border-radius: 12px;
+      font-size: 13px;
+      line-height: 1.65;
+    }
+
+    footer {
+      text-align: center;
+      padding: 15px 20px 35px;
+      color: #687a7c;
+      font-size: 12px;
+    }
+
+    @media (max-width: 1050px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      .map-wrap {
+        position: relative;
+        top: auto;
+        height: 65vh;
+        min-height: 460px;
+      }
+    }
+
+    @media (max-width: 600px) {
+      header {
+        padding: 20px;
+      }
+
+      .layout {
+        padding: 10px;
+        gap: 10px;
+      }
+
+      .card {
+        padding: 17px;
+      }
+
+      .buffer-cards {
+        grid-template-columns: 1fr;
+      }
+
+      .chart-holder {
+        height: 400px;
+        position: relative;
+      }
+
+      .map-legend {
+        bottom: 15px;
+        left: 10px;
+      }
+    }
+
+
+/* Two charts side by side on desktop */
+.chart-card {
+  min-width: 0;
+  padding: 18px;
+}
+
+/* Make long station names more readable */
+.chart-card canvas {
+  max-width: 100%;
+}
+
+/* Stack charts on smaller screens */
+@media (max-width: 1100px) {
+  .charts {
+    grid-template-columns: 1fr;
+  }
+
+  .chart-holder {
+    height: 400px;
+  }
+}
+
+
+.chart-insight {
+  margin-top: 16px !important;
+  padding: 14px 16px;
+  background: #e7f2f1;
+  border-left: 4px solid #008f94;
+  border-radius: 6px;
+  font-size: 13px !important;
+  line-height: 1.6 !important;
+  color: #345359 !important;
+}
+
+
+.chart-insight {
+  font-size: 13px !important;
+  line-height: 1.6 !important;
+  padding: 14px 16px;
+  margin-top: 12px !important;
+}
+
+
+/* Supplementary geographic comparison map */
+.supplementary-card {
+  margin-top: 18px;
+}
+
+#supplementary-map {
+  width: 100%;
+  height: 390px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #e7eeee;
+}
+
+.supplementary-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-top: 13px;
+  font-size: 12px;
+  color: #345359;
+}
+
+.supplementary-legend strong {
+  color: #153d49;
+}
+
+
+/* Small supplementary map inside the main map */
+.overview-inset {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  width: 220px;
+  height: 220px;
+  background: white;
+  border: 4px solid white;
+  border-radius: 50%;
+  overflow: hidden;
+  box-shadow: 0 3px 14px #00000035;
+  z-index: 5;
+}
+
+.overview-inset #supplementary-map {
+  width: 100%;
+  height: 100%;
+  border-radius: 50;
+}
+
+.overview-label {
+  position: absolute;
+  bottom: 10px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  background: transparent;
+  pointer-events: none;
+}
+
+.overview-label strong {
+  font-size: 14px;
+  color: #153d49;
+  background: rgba(255,255,255,0.9);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.overview-label span {
+  font-size: 11px;
+  color: #008f94;
+}
+
+@media (max-width: 600px) {
+  .overview-inset {
+    width: 150px;
+    height: 150px;
+    top: 10px;
+    left: 10px;
+  }
+}
+
+
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <h1>Residential Proximity to Light Rail Stations</h1>
+
+    <p>
+      Exploring the distribution of residential parcel land around
+      15 Link 1 Line stations, from Shoreline North/185th to Beacon Hill.
+      Select one station or compare them all.
+    </p>
+  </header>
+
+  <main class="layout">
+
+    <section class="map-wrap" aria-label="Interactive light rail map">
+      <div id="map"></div>
+
+
+<div class="overview-inset">
+  <div id="supplementary-map">
+  </div>
+
+  
+    
+</div>
+
+
+      <div class="map-legend">
+        <strong>Map Legend</strong>
+
+        <div class="legend-line">
+          <span class="swatch station"></span>
+          Light rail station 
+        </div>
+
+        <div class="legend-line">
+          <span class="swatch half"></span>
+          0.5-mile closer area
+        </div>
+
+        <div class="legend-line">
+          <span class="swatch one"></span>
+          1-mile study area
+        </div>
+      </div>
+    </section>
+
+    <aside class="side">
+
+      <section class="card">
+        <h2>Explore the Stations</h2>
+
+        <div class="toolbar">
+          <div>
+            <label class="field-label" for="station-select">
+              Choose a station
+            </label>
+
+            <select id="station-select">
+              <option value="ALL">All 15 stations</option>
+            </select>
+          </div>
+
+          <div>
+            <span class="field-label">Show Map Layers</span>
+
+            <div class="checkrow">
+              <label>
+                <input id="show-half" type="checkbox" checked>
+                0.5 mile
+              </label>
+
+              <label>
+                <input id="show-one" type="checkbox" checked>
+                1 mile
+              </label>
+
+              <label>
+                <input id="show-stations" type="checkbox" checked>
+                Stations
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <button id="reset-view" type="button">
+              Show All Stations
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" aria-live="polite">
+        <div class="selected-name" id="station-name">
+          All 15 stations
+        </div>
+
+        <div class="big-number" id="station-percent">
+          Select a station
+        </div>
+
+        <p id="station-description">
+          Select any station on the map or use the menu to see
+          what share of nearby residential land falls within half a mile.
+        </p>
+
+        <p class="chart-insight">
+  <strong>Interpreting the results:</strong>
+  A higher percentage means a greater share of the surrounding
+  residential land is concentrated closer to the station.
+  Comparing stations helps reveal differences in nearby
+  residential development. However, this does not measure
+  population, actual walking accessibility, or transit equity.
+  Understanding inequality would also require information about
+  residents, housing affordability, and barriers to reaching transit.
+</p>
+      </section>
+
+      <section class="card">
+        <h2>Understanding Station Proximity</h2>
+
+        <div class="buffer-cards">
+
+          <div class="buffer half">
+            <span class="tag">CLOSER AREA</span>
+            <h3>0.5 mile</h3>
+
+            <p>
+              At about 3 mph, half a mile takes roughly
+              10 minutes on foot along a direct route.
+            </p>
+          </div>
+
+          <div class="buffer one">
+            <span class="tag">STUDY AREA</span>
+            <h3>1 mile</h3>
+
+            <p>
+              Our consistent comparison area around each station.
+              It includes the inner 0.5-mile area.
+            </p>
+          </div>
+
+        </div>
+
+        <p class="small-note">
+          The estimated 10-minute walk is approximate and assumes
+        a direct route at a typical walking speed. Actual walking
+        times may vary depending on hills, street layouts,
+        crossings, and other barriers.
+        </p>
+      </section>
+
+    </aside>
+  </main>
+
+  <section class="charts-section" id="comparisons">
+
+    <div class="charts">
+
+      <article class="chart-card">
+        <h3>Residential Land Within 0.5 Mile (%)</h3>
+
+        <div class="chart-holder">
+          <canvas id="percent-chart"></canvas>
+        </div>
+
+
+  
+<p class="chart-insight">
+  <strong>Key finding:</strong>
+  The differences may reflect surrounding land uses.
+  Beacon Hill's residential neighborhoods could help explain
+  its higher concentration of residential land near the station,
+  while SODO's industrial and commercial character may contribute
+  to its much lower percentage. This suggests that station
+  surroundings influence how residential land is distributed,
+  although land use alone does not establish walking
+  accessibility or transit equity.
+</p>
+
+
+      </article>
+
+      <article class="chart-card">
+        <h3>Residential Land (Hectares)</h3>
+
+        <div class="chart-holder">
+          <canvas id="area-chart"></canvas>
+        </div>
+
+<p class="chart-insight">
+  <strong>Key finding:</strong>
+  The stations with the highest percentages do not
+  necessarily have the largest total areas of residential
+  land. For example, Beacon Hill has the highest share
+  within 0.5 mile, while stations farther north, such as
+  Shoreline North/185th, have substantially more residential
+  land within the full 1-mile study area.
+  This shows why both percentage and total area are useful
+  when comparing stations.
+</p>
+
+      </article>
+
+    </div>
+
+  </section>
+
+  <footer>
+    Created by Rut Garcia · GEOG 458 · University of Washington
+    · Basemap © Mapbox © OpenStreetMap
+  </footer>
+
+  <script>
+
+    // Replace this placeholder with your existing public Mapbox token.
+    mapboxgl.accessToken = 'pk.eyJ1IjoicnV0c2dhcmNpYSIsImEiOiJjbXV4MDE3dTkwM2ZyMnhwcTM1cXRndDFrIn0.ItVnyn3eqD6lu2xWbrpf1A';
+
+    const colors = [
+      '#1b9e77',
+      '#d95f02',
+      '#7570b3',
+      '#e7298a',
+      '#66a61e',
+      '#e6ab02',
+      '#a6761d',
+      '#1b9eaa',
+      '#bf5b17',
+      '#6a3d9a',
+      '#b15928',
+      '#377eb8',
+      '#e41a1c',
+      '#4daf4a',
+      '#984ea3'
+    ];
+
+    const ui = {
+      select: document.getElementById('station-select'),
+      half: document.getElementById('show-half'),
+      one: document.getElementById('show-one'),
+      stations: document.getElementById('show-stations'),
+      name: document.getElementById('station-name'),
+      percent: document.getElementById('station-percent'),
+      description: document.getElementById('station-description')
+    };
+
+    let stations = [];
+    let coverage = [];
+    let lookup = {};
+    let percentChart;
+    let areaChart;
+
+    const map = new mapboxgl.Map({
+      container: 'map',
+      style: 'mapbox://styles/mapbox/light-v11',
+      center: [-122.325, 47.673],
+      zoom: 10.2
+    });
+
+    map.addControl(
+      new mapboxgl.NavigationControl(),
+      'top-right'
+    );
+
+    map.addControl(
+      new mapboxgl.ScaleControl({ unit: 'imperial' }),
+      'bottom-right'
+    );
+
+    
+function boundsForStations() {
+  const bounds = new mapboxgl.LngLatBounds();
+
+  stations.forEach(feature => {
+    const coordinates = feature.geometry.coordinates;
+    const lng = Number(coordinates[0]);
+    const lat = Number(coordinates[1]);
+
+    if (Number.isFinite(lng) && Number.isFinite(lat)) {
+      bounds.extend([lng, lat]);
+    } else {
+      console.warn(
+        'Station with invalid coordinates:',
+        feature.properties.station
+      );
+    }
+  });
+
+  return bounds;
+}
+
+
+    function selectStation(name, moveMap = true) {
+      ui.select.value = name;
+
+      const all = name === 'ALL';
+
+      const filter = all
+        ? null
+        : ['==', ['get', 'station'], name];
+
+      [
+        'half-fill',
+        'half-line',
+        'one-fill',
+        'one-line',
+        'station-points'
+      ].forEach(layerId => {
+        map.setFilter(layerId, filter);
+      });
+
+      if (all) {
+        ui.name.textContent = 'All 15 stations';
+        ui.percent.textContent = 'Compare below';
+
+        ui.description.textContent =
+          'All stations are visible. Choose one to see its percentage and inspect its 0.5-mile and 1-mile areas.';
+
+        if (moveMap) {
+          map.fitBounds(boundsForStations(), {
+            padding: 85,
+            duration: 900
+          });
+        }
+
+      } else {
+        const record = lookup[name];
+
+        const feature = stations.find(station =>
+          station.properties.station === name
+        );
+
+        ui.name.textContent = name;
+
+        ui.percent.textContent = record
+          ? record.coverage_percent.toFixed(2) + '%'
+          : 'N/A';
+
+        ui.description.textContent = record
+          ? `${record.coverage_percent.toFixed(2)}% of the residential land within 1 mile of this station is located inside the closer 0.5-mile area.`
+          : 'Coverage data unavailable for this station.';
+
+        if (moveMap && feature) {
+          map.flyTo({
+            center: feature.geometry.coordinates,
+            zoom: 14.2,
+            duration: 1100,
+            essential: true
+          });
+        }
+      }
+
+      if (percentChart) {
+        percentChart.data.datasets[0].backgroundColor =
+          coverage.map(record =>
+            all || record.station !== name
+              ? '#008f94'
+              : '#153d49'
+          );
+
+        percentChart.update();
+      }
+
+      if (areaChart) {
+        areaChart.update();
+      }
+
+      applyVisibility();
+    }
+
+    function applyVisibility() {
+      if (!map.getLayer('half-fill')) {
+        return;
+      }
+
+      for (const layerId of ['half-fill', 'half-line']) {
+        map.setLayoutProperty(
+          layerId,
+          'visibility',
+          ui.half.checked ? 'visible' : 'none'
+        );
+      }
+
+      for (const layerId of ['one-fill', 'one-line']) {
+        map.setLayoutProperty(
+          layerId,
+          'visibility',
+          ui.one.checked ? 'visible' : 'none'
+        );
+      }
+
+      map.setLayoutProperty(
+        'station-points',
+        'visibility',
+        ui.stations.checked ? 'visible' : 'none'
+      );
+    }
+
+    function makeCharts() {
+      const labels = coverage.map(record => record.station);
+
+      const common = {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+
+        layout: {
+          padding: { right: 12 }
+        },
+
+        scales: {
+          y: {
+            ticks: {
+              autoSkip: false,
+              font: { size: 11 },
+              color: '#24393e'
+            },
+            grid: { display: false }
+          },
+
+          x: {
+            beginAtZero: true,
+            ticks: { color: '#546a70' },
+            grid: { color: '#e8eeee' }
+          }
+        },
+
+        plugins: {
+          legend: { display: false }
+        }
+      };
+
+      percentChart = new Chart(
+        document.getElementById('percent-chart'),
+        {
+          type: 'bar',
+
+          data: {
+            labels,
+
+            datasets: [{
+              data: coverage.map(
+                record => record.coverage_percent
+              ),
+              backgroundColor: '#008f94',
+              borderRadius: 4,
+              barThickness: 19
+            }]
+          },
+
+          options: {
+            ...common,
+
+            onClick: (_event, items) => {
+              if (items.length) {
+                selectStation(
+                  coverage[items[0].index].station
+                );
+              }
+            },
+
+            scales: {
+              ...common.scales,
+
+              x: {
+                ...common.scales.x,
+                max: 50,
+
+                title: {
+                  display: true,
+                  text: 'Residential land within 0.5 mile (%)'
+                }
+              }
+            },
+
+            plugins: {
+              ...common.plugins,
+
+              tooltip: {
+                callbacks: {
+                  label: context =>
+                    context.parsed.x.toFixed(2) + '%'
+                }
+              }
+            }
+          }
+        }
+      );
+
+      areaChart = new Chart(
+        document.getElementById('area-chart'),
+        {
+          type: 'bar',
+
+          data: {
+            labels,
+
+            datasets: [
+              {
+                label: 'Within 0.5 mile',
+
+                data: coverage.map(
+                  record =>
+                    record.residential_half_m2 / 10000
+                ),
+
+                backgroundColor: '#008f94',
+                stack: 'land',
+                barThickness: 19
+              },
+
+              {
+                label: 'Between 0.5 and 1 mile',
+
+                data: coverage.map(record =>
+                  Math.max(
+                    0,
+                    record.residential_one_m2 -
+                    record.residential_half_m2
+                  ) / 10000
+                ),
+
+                backgroundColor: '#f28c66',
+                stack: 'land',
+                barThickness: 19
+              }
+            ]
+          },
+
+          options: {
+            ...common,
+
+            onClick: (_event, items) => {
+              if (items.length) {
+                selectStation(
+                  coverage[items[0].index].station
+                );
+              }
+            },
+
+            scales: {
+              y: {
+                ...common.scales.y,
+                stacked: true
+              },
+
+              x: {
+                ...common.scales.x,
+                stacked: true,
+
+                title: {
+                  display: true,
+                  text: 'Residential parcel land (hectares)'
+                }
+              }
+            },
+
+            plugins: {
+              legend: {
+                display: true,
+                position: 'bottom',
+                labels: { boxWidth: 14 }
+              },
+
+              tooltip: {
+                callbacks: {
+                  label: context =>
+                    `${context.dataset.label}: ${context.parsed.x.toFixed(1)} ha`
+                }
+              }
+            }
+          }
+        }
+      );
+    }
+
+    map.on('load', async () => {
+      try {
+        const urls = [
+          'data/stations.csv',
+          'data/all_half_mile_buffers.geojson',
+          'data/all_one_mile_buffers.geojson',
+          'data/station_coverage.csv'
+        ];
+
+        const responses = await Promise.all(
+          urls.map(url => fetch(url))
+        );
+
+        if (responses.some(response => !response.ok)) {
+          throw new Error(
+            'One or more data files could not be loaded.'
+          );
+        }
+
+        const stationCsv = await responses[0].text();
+        const half = await responses[1].json();
+        const one = await responses[2].json();
+        const coverageCsv = await responses[3].text();
+
+        stations = stationCsv
+          .trim()
+          .split(/\r?\n/)
+          .slice(1)
+          .map((row, index) => {
+            const [station, lng, lat] = row.split(',');
+
+            return {
+              type: 'Feature',
+
+              geometry: {
+                type: 'Point',
+                coordinates: [
+                  Number(lng),
+                  Number(lat)
+                ]
+              },
+
+              properties: {
+                station,
+                color: colors[index % colors.length]
+              }
+            };
+          });
+
+        coverage = coverageCsv
+          .trim()
+          .split(/\r?\n/)
+          .slice(1)
+          .map(row => {
+            const [
+              station,
+              halfArea,
+              oneArea,
+              percent
+            ] = row.split(',');
+
+            return {
+              station,
+              residential_half_m2: Number(halfArea),
+              residential_one_m2: Number(oneArea),
+              coverage_percent: Number(percent)
+            };
+          });
+
+        lookup = Object.fromEntries(
+          coverage.map(record => [
+            record.station,
+            record
+          ])
+        );
+
+        stations.forEach(station => {
+          ui.select.add(
+            new Option(
+              station.properties.station,
+              station.properties.station
+            )
+          );
+        });
+
+        map.addSource('stations', {
+          type: 'geojson',
+          data: {
+            type: 'FeatureCollection',
+            features: stations
+          }
+        });
+
+        map.addSource('half', {
+          type: 'geojson',
+          data: half
+        });
+
+        map.addSource('one', {
+          type: 'geojson',
+          data: one
+        });
+
+        map.addLayer({
+          id: 'one-fill',
+          type: 'fill',
+          source: 'one',
+
+          paint: {
+            'fill-color': '#f28c66',
+            'fill-opacity': 0.13
+          }
+        });
+
+        map.addLayer({
+          id: 'one-line',
+          type: 'line',
+          source: 'one',
+
+          paint: {
+            'line-color': '#e36e43',
+            'line-width': 2.5,
+            'line-dasharray': [3, 2]
+          }
+        });
+
+        map.addLayer({
+          id: 'half-fill',
+          type: 'fill',
+          source: 'half',
+
+          paint: {
+            'fill-color': '#008f94',
+            'fill-opacity': 0.23
+          }
+        });
+
+        map.addLayer({
+          id: 'half-line',
+          type: 'line',
+          source: 'half',
+
+          paint: {
+            'line-color': '#008f94',
+            'line-width': 3
+          }
+        });
+
+        map.addLayer({
+          id: 'station-points',
+          type: 'circle',
+          source: 'stations',
+
+          paint: {
+            'circle-radius': 8,
+            'circle-color': '#153d49',
+            'circle-stroke-color': '#ffffff',
+            'circle-stroke-width': 2.5
+          }
+        });
+
+        map.on('click', 'station-points', event => {
+          if (!event.features?.length) {
+            return;
+          }
+
+          const station = event.features[0].properties.station;
+
+          selectStation(station);
+
+          new mapboxgl.Popup({ offset: 15 })
+            .setLngLat(
+              event.features[0].geometry.coordinates
+            )
+            .setText(station)
+            .addTo(map);
+        });
+
+        map.on('mouseenter', 'station-points', () => {
+          map.getCanvas().style.cursor = 'pointer';
+        });
+
+        map.on('mouseleave', 'station-points', () => {
+          map.getCanvas().style.cursor = '';
+        });
+
+        ui.select.addEventListener('change', () => {
+          selectStation(ui.select.value);
+        });
+
+        for (const control of [
+          ui.half,
+          ui.one,
+          ui.stations
+        ]) {
+          control.addEventListener(
+            'change',
+            applyVisibility
+          );
+        }
+
+        document.getElementById('reset-view')
+          .addEventListener('click', () => {
+            selectStation('ALL');
+          });
+
+        makeCharts();
+
+
+
+// Small overview map showing actual 0.5-mile buffer shapes.
+const comparisonMap = new mapboxgl.Map({
+  container: 'supplementary-map',
+  style: 'mapbox://styles/mapbox/light-v11',
+  center: [-122.325, 47.67],
+  zoom: 9.5,
+  interactive: false,
+  attributionControl: false
+});
+
+comparisonMap.on('load', () => {
+  // Reuse the actual buffer polygons from our GIS analysis.
+  comparisonMap.addSource('overview-buffers', {
+    type: 'geojson',
+    data: half
+  });
+
+  comparisonMap.addLayer({
+    id: 'overview-buffer-fill',
+    type: 'fill',
+    source: 'overview-buffers',
+    paint: {
+      'fill-color': '#008f94',
+      'fill-opacity': 0.25
+    }
+  });
+
+  comparisonMap.addLayer({
+    id: 'overview-buffer-outline',
+    type: 'line',
+    source: 'overview-buffers',
+    paint: {
+      'line-color': '#008f94',
+      'line-width': 1.5
+    }
+  });
+
+  comparisonMap.addSource('overview-stations', {
+    type: 'geojson',
+    data: {
+      type: 'FeatureCollection',
+      features: stations
+    }
+  });
+
+  comparisonMap.addLayer({
+    id: 'overview-station-dots',
+    type: 'circle',
+    source: 'overview-stations',
+    paint: {
+      'circle-radius': 3,
+      'circle-color': '#153d49',
+      'circle-stroke-color': '#ffffff',
+      'circle-stroke-width': 1
+    }
+  });
+
+  const bounds = new mapboxgl.LngLatBounds();
+
+  stations.forEach(feature => {
+    bounds.extend(feature.geometry.coordinates);
+  });
+
+  comparisonMap.fitBounds(bounds, {
+    padding: {
+      top: 24,
+      bottom: 68,
+      left: 20,
+      right: 20
+    },
+    duration: 0
+  });
+});
+
+
+        map.fitBounds(boundsForStations(), {
+  padding: 75,
+  duration: 0
+});
+
+selectStation('ALL', false);
+
+      } catch (error) {
+        console.error(error);
+
+        ui.name.textContent = 'Data loading error';
+
+        ui.description.textContent =
+          'Open this page using Live Server and check that the files are in the data folder. Details are in the browser console.';
+      }
+    });
+
+  </script>
+
+</body>
+</html>
+
+
+
+
+
